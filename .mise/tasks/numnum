@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+#MISE description="Find exact mathematical constants for a given decimal"
+#USAGE flag "-t --tolerance <TOLERANCE>" help="Error tolerance for matching" default="1e-10"
+#USAGE flag "-s --symbols <SYMBOLS>" help="Symbols to consider: rational, algebraic, transcendental, all, or comma-separated list" default="rational"
+#USAGE flag "-a --all-matches" help="Show all matching forms"
+#USAGE arg "<NUMBER>" help="The target number to analyze"
+set -eo pipefail
+
+TARGET_NUMBER="$usage_number"
+TOLERANCE="${usage_tolerance:-1e-10}"
+SYMBOLS="${usage_symbols:-rational}"
+[[ "${usage_all_matches:-false}" == "true" ]] && ALL_MATCHES=True || ALL_MATCHES=False
+
+uv run --quiet --with mpmath -- python -c "
+import sys
+from mpmath import mp, mpf, identify
+
+COLLECTIONS = {
+    'rational': [],
+    'algebraic': ['sqrt(2)', 'sqrt(3)', 'sqrt(5)', 'phi'],
+    'transcendental': ['pi', 'e'],
+    'all': ['sqrt(2)', 'sqrt(3)', 'sqrt(5)', 'phi', 'pi', 'e'],
+}
+
+def resolve_symbols(spec):
+    if spec in COLLECTIONS:
+        return COLLECTIONS[spec]
+    # Comma-separated list of individual symbols
+    symbols = []
+    for s in spec.split(','):
+        s = s.strip()
+        if s in COLLECTIONS:
+            symbols.extend(COLLECTIONS[s])
+        else:
+            symbols.append(s)
+    return list(dict.fromkeys(symbols))  # dedupe, preserve order
+
+try:
+    mp.dps = 50
+    target = mpf('$TARGET_NUMBER')
+    tolerance = float('$TOLERANCE')
+    constants = resolve_symbols('$SYMBOLS')
+    full = $ALL_MATCHES
+
+    if full:
+        results = identify(target, constants, tol=tolerance, full=True)
+        if not results:
+            print(f'Target: {target}')
+            print('No match found. Try -s all or a looser tolerance with -t.')
+            sys.exit(1)
+        print(f'Target: {target}')
+        for match in results:
+            print(f'Match:  {match}')
+    else:
+        result = identify(target, constants, tol=tolerance)
+        if result is None:
+            print(f'Target: {target}')
+            print('No match found. Try -s all or a looser tolerance with -t.')
+            sys.exit(1)
+        print(f'Target: {target}')
+        print(f'Match:  {result}')
+except ValueError:
+    print('Error: Invalid number format.', file=sys.stderr)
+    sys.exit(1)
+except Exception as e:
+    print(f'Error computing match: {e}', file=sys.stderr)
+    sys.exit(1)
+"

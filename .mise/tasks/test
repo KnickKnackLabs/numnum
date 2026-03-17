@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Run test suite"
+set -eo pipefail
+
+bats "$MISE_CONFIG_ROOT/test/"

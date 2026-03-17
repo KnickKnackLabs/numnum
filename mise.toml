@@ -1,0 +1,5 @@
+[tools]
+python = "3.12"
+uv = "latest"
+usage = "latest"
+bats = "1.13.0"
